@@ -73,7 +73,12 @@ Geometry layout(double width, double height, std::size_t count, Settings setting
             result.cardGap = std::max(s.cardGap, leftover / static_cast<double>(count - 1));
     }
     result.count = count;
-    result.maxScroll = std::max(0.0, static_cast<double>(count) * result.cardHeight + static_cast<double>(count - 1) * s.cardGap + s.paddingTop + s.paddingBottom - height);
+    const double stackHeight = static_cast<double>(count) * result.cardHeight + static_cast<double>(count - 1) * s.cardGap + s.paddingTop + s.paddingBottom;
+    result.maxScroll = std::max(0.0, stackHeight - height);
+    // Overlay peek: a stack shorter than the band may slide down so the strip can
+    // open where the pointer is. A stack that overflows keeps the top-anchored,
+    // scrollable layout.
+    result.minScroll = s.peekWidth > 0 && result.maxScroll <= 0 ? -std::max(0.0, height - stackHeight) : 0;
     return result;
 }
 
@@ -116,7 +121,17 @@ Geometry tileLayout(double outputWidth, double outputHeight, double tileWidth, s
     return g;
 }
 
-double Geometry::clampScroll(double scroll) const { return std::clamp(sane(scroll, 0), 0.0, maxScroll); }
+double Geometry::clampScroll(double scroll) const { return std::clamp(sane(scroll, 0), minScroll, maxScroll); }
+
+double Geometry::anchorScroll(double y, bool centre) const {
+    if (minScroll >= 0 || !count || cardHeight <= 0 || !std::isfinite(y))
+        return 0;
+    const double step = cardHeight + cardGap;
+    const double local = y - (centre ? cardHeight / 2 : 0);
+    const double index = std::clamp(std::round((local - paddingTop) / step), 0.0, static_cast<double>(count - 1));
+    // cardTop(index, scroll) + (centre ? cardHeight / 2 : 0) == y
+    return clampScroll(paddingTop + index * step - local);
+}
 double Geometry::cardTop(std::size_t index, double scroll) const { return paddingTop + static_cast<double>(index) * (cardHeight + cardGap) - clampScroll(scroll); }
 
 double Geometry::reveal(std::size_t index, double scroll) const {

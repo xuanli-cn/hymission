@@ -472,6 +472,9 @@ struct StageController::Impl {
     void cancelInput();
     void applyVisibility(double progress);
     void settleVisibility(bool visible);
+    // Overlay peek: open the strip where the pointer dwelled on the edge.
+    void anchorPeek();
+    void resetPeekScroll();
     bool enabled = false;
     bool hooksReady = false;
     bool hookFailure = false;
@@ -4580,6 +4583,34 @@ void StageController::Impl::settleVisibility(bool visible) {
     visibilityTarget = visible ? 1 : 0;
     visibilityStart = Clock::now();
     armMotion();
+    if (visible)
+        anchorPeek();
+    else
+        resetPeekScroll();
+}
+
+void StageController::Impl::anchorPeek() {
+    const int mode = static_cast<int>(std::clamp<long>(setting("stage_peek_anchor", 1), 0, 2));
+    const Vector2D pointer = g_pInputManager ? g_pInputManager->getMouseCoordsInternal() : Vector2D{};
+    for (auto& screen : screens) {
+        const auto monitor = screen.monitor.lock();
+        if (!monitor || !screen.geometry.overlay)
+            continue;
+        screen.scroll = 0;
+        if (mode == 0)
+            continue;
+        // Only an edge reveal anchors; a keybind opens the strip from the top.
+        const auto band = sidebar(screen);
+        if (pointer.x < band.x || pointer.x > band.x + band.w)
+            continue;
+        screen.scroll = screen.geometry.anchorScroll(pointer.y - screen.base.y, mode == 1);
+    }
+}
+
+void StageController::Impl::resetPeekScroll() {
+    for (auto& screen : screens)
+        if (screen.geometry.overlay)
+            screen.scroll = 0;
 }
 
 bool StageController::toggleVisibility() {

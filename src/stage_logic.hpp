@@ -153,6 +153,9 @@ struct Geometry {
     double paddingBottom = 0;
     double cardGap = 0;
     double maxScroll = 0;
+    // Negative headroom used by overlay peek anchoring: how far the whole stack
+    // may slide down when it is shorter than the band. 0 disables anchoring.
+    double minScroll = 0;
     std::size_t count = 0;
     // Overlay peek draws the card column without reserving work area, so the
     // desktop keeps its full width and reservation stays 0.
@@ -161,6 +164,9 @@ struct Geometry {
     bool enabled() const { return count && (reservation > 0 || overlay); }
     double cardTop(std::size_t index, double scroll) const;
     double clampScroll(double scroll) const;
+    // Scroll that puts the card nearest to y under the pointer, either centred
+    // on it or with its top edge there. Clamped into [minScroll, maxScroll].
+    double anchorScroll(double y, bool centre) const;
     double reveal(std::size_t index, double scroll) const;
     std::optional<std::size_t> hit(double x, double y, double scroll) const;
 };

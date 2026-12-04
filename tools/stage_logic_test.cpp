@@ -579,6 +579,20 @@ int main() {
     ok &= expect(near(layout(1920, 1050, 3, peekHeight).cardHeight, 100), "explicit peek card height overrides the aspect");
     ok &= expect(!layout(1920, 1050, 0, peek).enabled(), "overlay peek without cards still releases everything");
     ok &= expect(!layout(90, 400, 3, peek).enabled(), "overlay peek keeps the unusable-output guard");
+    // Overlay anchoring: a stack shorter than the band may slide down to meet the
+    // pointer; an overflowing stack keeps the top-anchored scrollable layout.
+    const auto anchorable = layout(1920, 1050, 3, peek);
+    ok &= expect(anchorable.minScroll < 0 && near(anchorable.clampScroll(-1e6), anchorable.minScroll), "short overlay stack keeps a negative scroll floor");
+    const double stack = 3 * anchorable.cardHeight + 2 * anchorable.cardGap + anchorable.paddingTop + anchorable.paddingBottom;
+    ok &= expect(near(anchorable.minScroll, -(1050 - stack)), "negative scroll floor equals the unused band height");
+    const auto centred = anchorable.anchorScroll(700, true);
+    ok &= expect(near(anchorable.cardTop(2, centred) + anchorable.cardHeight / 2, 700) || anchorable.clampScroll(centred) == anchorable.minScroll, "centred anchor lands the nearest card on the pointer");
+    const auto topped = anchorable.anchorScroll(600, false);
+    ok &= expect(near(anchorable.cardTop(2, topped), 600), "top anchor puts the nearest card edge on the pointer");
+    ok &= expect(near(anchorable.anchorScroll(anchorable.paddingTop, true), 0), "anchoring near the band top stays top-aligned");
+    const auto anchorOverflow = layout(1920, 1050, 20, peek);
+    ok &= expect(anchorOverflow.maxScroll > 0 && near(anchorOverflow.minScroll, 0) && near(anchorOverflow.anchorScroll(900, true), 0), "overflowing stacks fall back to top alignment");
+    ok &= expect(near(layout(1920, 1050, 3, defaults).minScroll, 0), "non-overlay stage never anchors");
     ok &= expect(!layout(90, 400, 3, defaults).enabled(), "unusable output suspends stage");
     ok &= expect(!layout(1920, 10, 3, defaults).enabled(), "unusable height suspends stage");
     auto invalid = defaults;
