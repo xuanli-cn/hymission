@@ -474,7 +474,6 @@ struct StageController::Impl {
     void settleVisibility(bool visible);
     // Overlay peek: open the strip where the pointer dwelled on the edge.
     void anchorPeek();
-    void resetPeekScroll();
     bool enabled = false;
     bool hooksReady = false;
     bool hookFailure = false;
@@ -4583,10 +4582,10 @@ void StageController::Impl::settleVisibility(bool visible) {
     visibilityTarget = visible ? 1 : 0;
     visibilityStart = Clock::now();
     armMotion();
+    // Anchor on open only. The close animation must retract from where the strip
+    // actually is, so the scroll offset is kept until the screens go away.
     if (visible)
         anchorPeek();
-    else
-        resetPeekScroll();
 }
 
 void StageController::Impl::anchorPeek() {
@@ -4607,11 +4606,6 @@ void StageController::Impl::anchorPeek() {
     }
 }
 
-void StageController::Impl::resetPeekScroll() {
-    for (auto& screen : screens)
-        if (screen.geometry.overlay)
-            screen.scroll = 0;
-}
 
 bool StageController::toggleVisibility() {
     return setVisibility(!m_impl->requestedVisibility());
