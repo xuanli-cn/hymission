@@ -3230,7 +3230,11 @@ void StageController::Impl::drawOne(const PHLMONITOR& monitor) {
             const auto workspaceClip=physical(workspaceViewport).intersection(cardClip);
             for (const auto& preview : card.previews) {
                 const auto window = preview.window.lock();
-                if (!window || !window->mapped() || window->isHidden() || static_cast<bool>(window->m_state & Desktop::View::WINDOW_STATE_PINNED) || window->m_workspace != workspace || flying(*screen, window) || thumbnailDrag == window || (TilesController::get() && TilesController::get()->transferDragging() && TilesController::get()->transferMember(window)))
+                // Overlay peek keeps the card filled while its window flies out of
+                // it: the pane paints over the flight, so the live preview reads as
+                // a static thumbnail instead of leaving a transparent hole.
+                const bool keepFlyingPreview = screen->geometry.overlay;
+                if (!window || !window->mapped() || window->isHidden() || static_cast<bool>(window->m_state & Desktop::View::WINDOW_STATE_PINNED) || window->m_workspace != workspace || (!keepFlyingPreview && flying(*screen, window)) || thumbnailDrag == window || (TilesController::get() && TilesController::get()->transferDragging() && TilesController::get()->transferMember(window)))
                     continue;
                 const auto radius = stage::previewRounding(numberSetting("plugin:hymission:stage_window_rounding", -1, -1, 4096),
                     numberSetting("decoration:rounding", 0), preview.target.w, preview.target.h);
