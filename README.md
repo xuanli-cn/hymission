@@ -2,6 +2,13 @@
 
 `hymission` is a Hyprland plugin that provides a Mission Control-style overview with live compositor-side previews, scope-aware collection, trackpad gestures, and a workspace strip for active-workspace overview mode.
 
+> [!NOTE]
+> **This checkout is a fork (`xuanli-cn/hymission`).** It carries local commits on top of
+> `gfhdhytghd/hymission` that add an **overlay peek** Stage mode (a card column that never
+> reserves work area), per-card workspace/window captions, and pointer-anchored reveal.
+> Everything else is upstream; see [Overlay peek](#overlay-peek-stage_peek_-this-fork) for
+> the added options.
+
 **Default layout change:** `layout_engine` now defaults to `"natural"`, using the former natural2 algorithm. To keep the previous grid layout, set `layout_engine = "grid"`. `"natural2"` remains a compatible alias.
 
 See the [changelog](https://gfhdhytghd.github.io/hymission/) for release history and unreleased changes.
@@ -799,6 +806,12 @@ hl.config({
             stage_drag_reorder = 1,
             stage_click_hover_recenter_guard = 1,
             stage_maximize_cover_strip = 0,
+            -- fork additions: overlay peek (never reserve work area)
+            stage_peek_enabled = 1,
+            stage_peek_width = 140,
+            stage_peek_card_height = 100, -- 0 keeps the desktop aspect ratio
+            stage_peek_anchor = 1,
+            stage_card_label = 1,
         },
     },
 })
@@ -850,6 +863,11 @@ dispatcher is `hymission:stage_toggle`; Lua also supports `dispatch("stage_toggl
 | `stage_backdrop` | `0` | When enabled (`1`), draw every card over the desktop region of the monitor's background and bottom layer surfaces (wallpaper and background-layer dashboards), so previews match what the desktop shows; `0` (default) keeps cards transparent. Refreshes every two seconds while visible. |
 | `stage_active_glow` | `0` | Outline the active workspace card with a soft glow in the `focus_selected_color`; `0` disables the outline. Only meaningful with `stage_show_active = 1`. |
 | `stage_even_spacing` | `0` | Stretch the vertical card gaps so the stack spans the full sidebar height evenly instead of clustering at the top; `0` clusters cards at the top. Only meaningful with `stage_empty_slots > 0`. |
+| `stage_peek_enabled` | `0` | Fork: `1` draws the Stage card column as an overlay that reserves no work area, so revealing Stage never resizes windows. See [Overlay peek](#overlay-peek-stage_peek_-this-fork). |
+| `stage_peek_width` | `140` | Fork: card width in logical pixels while peeking; the band is the card plus `stage_padding`. |
+| `stage_peek_card_height` | `0` | Fork: card height in logical pixels; `0` follows the desktop aspect ratio (140 wide gives about 82). |
+| `stage_peek_anchor` | `1` | Fork: open the strip where the pointer dwelled on the edge. `0` top-aligned, `1` centre the nearest card on the pointer, `2` put that card's top edge on the pointer. |
+| `stage_card_label` | `1` | Fork: caption pill on each card showing the workspace name and the focused (else first) window title. |
 | `stage_click_hover_recenter_guard` | `1` | After clicking a Stage card to switch workspaces, suppress hover-induced scrolling-layout recentering while moving right. The first leftward motion ends the guard. Hover focus and explicit click/keyboard focus remain available. `0` disables the guard. |
 | `stage_drop_follow` | `0` | After dropping a window, stay on the current workspace; `1` follows the moved window. |
 | `stage_drag_reorder` | `1` | Dragging a workspace card to another slot in its own sidebar column changes the real workspace numbers: numbers stay with the slots, the dragged workspace takes the number of the slot it is dropped on and the workspaces in between shift by one. Workspaces keep their windows and layout state; only their ids change, so `Super+N` and relative workspace navigation follow the new order. Only this monitor's (and tile column's) numbered cards take part; named workspaces never move, and dragging outside the sidebar cancels. `0` keeps the cards fixed in numeric order. |
@@ -878,6 +896,38 @@ workspace cards, coverage and suspension state. See
 [`docs/stage_mode.md`](docs/stage_mode.md) for implementation details and the
 live acceptance checklist. Disabling the mode restores native work areas;
 existing `workspace_strip_*` options continue to control overview only.
+
+#### Overlay peek (`stage_peek_*`, this fork)
+
+Stage normally reserves the sidebar as real work area, so revealing it resizes
+every window (`reservation = band + desktop gap`). Overlay peek draws the same
+card column while reserving **nothing**: `reservation` stays `0`, the desktop
+keeps its full width, windows are never reflowed, and the strip is painted above
+them.
+
+```lua
+hl.config({ plugin = { hymission = {
+    stage_peek_enabled = 1,
+    stage_peek_width = 140,
+    stage_peek_card_height = 100, -- 0 keeps the desktop aspect ratio
+    stage_peek_anchor = 1,        -- 0 off, 1 centre on pointer, 2 top edge on pointer
+    stage_card_label = 1,
+} } })
+```
+
+- Cards keep the preview pipeline, click-to-activate and workspace flights.
+- Workspace flights paint **under** the strip, and a card keeps its live preview
+  while its window flies out, so the strip is never covered and the source card
+  never turns into a transparent hole.
+- `stage_peek_anchor` places the strip at the pointer that opened it. A stack
+  taller than the band ignores the anchor and falls back to the ordinary
+  top-aligned scrolling layout.
+- The anchor is applied when the strip opens and is kept for the whole close
+  animation, so it retracts from the same height it appeared at.
+- Known limits: the column appears at the anchored height with no vertical grow
+  animation (the horizontal slide is unchanged), wheel scrolling can still push
+  the strip inside its anchored range, and multi-tile (`tiles_enabled`) columns
+  keep the reserving layout.
 
 #### Workspace strip behavior and geometry
 

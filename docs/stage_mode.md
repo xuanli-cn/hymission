@@ -419,6 +419,30 @@ Fullscreen coverage is per output; composing an in-progress slide clears only
 that output's solitary-client shortcut, without taking ownership of the global
 direct-scanout flag used by overview.
 
+## Overlay peek (fork addition)
+
+`stage_peek_enabled = 1` turns the sidebar into an overlay. `layout()` still
+solves the card column, then overrides `cardWidth = stage_peek_width`,
+`reservation = 0`, `desktopWidth = output width`, and `cardHeight` from
+`stage_peek_card_height` (`0` keeps `c*H/W`). `Geometry::overlay` makes
+`enabled()` true without a reservation, so `desktopReservation()` returns `0`
+and `recheckWorkArea` leaves the native work area untouched: revealing the strip
+never resizes windows.
+
+Draw order is inverted for overlays: `drawOne()` paints `drawFlights()` before
+the pane, so switched-in windows fly underneath the column and never cover it.
+The preview loop also stops skipping windows that are currently flying, so the
+source card keeps its live thumbnail instead of turning into a transparent hole.
+
+Anchoring: `Geometry::minScroll` is the negative counterpart of `maxScroll`
+(`-(band height - stack height)` when the stack fits, `0` when it overflows),
+`clampScroll()` clamps into `[minScroll, maxScroll]`, and
+`anchorScroll(y, centre)` returns the scroll that puts the nearest card on the
+pointer. `settleVisibility(true)` samples the pointer, anchors only when it sits
+inside the band (an edge reveal, not a keybind), and the offset is kept for the
+whole close animation so the strip retracts from the same height.
+`stage_peek_anchor` selects off / centre / top edge.
+
 ## Compatibility and verification
 
 The controller requires the current Hyprland work-area, native drag-end,
