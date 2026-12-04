@@ -3157,6 +3157,7 @@ void StageController::Impl::drawOne(const PHLMONITOR& monitor) {
     const auto physical = [&](CBox box) { return box.translate(-monitor->m_position).scale(monitor->m_scale); };
     const auto previousClip = renderContext().m_data.clipBox;
     const CBox outputClip = physical(CBox{monitor->m_position, monitor->m_size});
+    const bool cardLabels = setting("stage_card_label", 1) != 0;
     const auto drawPane = [&](const std::vector<Card>& cards, const stage::Geometry& geometry, double scroll, bool right, double offset, double reveal = -1) {
       const auto area = rect(sidebarFor(*screen,geometry,right));
       const auto topAt = [&](std::size_t i) {
@@ -3282,9 +3283,57 @@ void StageController::Impl::drawOne(const PHLMONITOR& monitor) {
             }
             renderContext().m_data.clipBox = stripClip;
         }
+        // Caption pill: workspace name plus the focused (else first) window title.
+        // Drawn inside the card so the geometry still comes from the layout solve.
+        if (cardLabels && workspace) {
+            std::string label = workspace->displayName();
+            std::size_t count = 0;
+            std::string title;
+            const auto focused = Desktop::focusState()->window();
+            for (const auto& preview : card.previews) {
+                const auto window = preview.window.lock();
+                if (!window || !window->mapped() || window->isHidden() || window->m_workspace != workspace)
+                    continue;
+                ++count;
+                if (title.empty() || window == focused)
+                    title = window->metadata().title();
+                if (window == focused)
+                    break;
+            }
+            if (!title.empty()) {
+                label += "  ";
+                label += title;
+                if (count > 1)
+                    label += "  +" + std::to_string(count - 1);
+            }
+            const double captionHeight = std::min(18.0, std::max(12.0, geometry.cardHeight * 0.20));
+            const double inset = 4.0;
+            const CBox caption{box.x + inset, box.y + box.height - captionHeight - inset, std::max(0.0, box.width - inset * 2), captionHeight};
+            const auto captionClip = physical(caption).intersection(cardClip);
+            if (captionClip.w > 8 && captionClip.h > 6 && g_pHyprRenderer) {
+                renderContext().m_data.clipBox = captionClip;
+                g_pHyprOpenGL->renderRect(renderContext(), physical(caption), CHyprColor(0.0, 0.0, 0.0, 0.55),
+                    {.round = static_cast<int>(std::lround(captionHeight * 0.5 * monitor->m_scale)), .roundingPower = 2.0F});
+                const int pointSize = std::max(1, static_cast<int>(std::lround(9.0 * monitor->m_scale)));
+                if (const auto texture = g_pHyprRenderer->renderText(label, CHyprColor(1.0, 1.0, 1.0, 0.94), pointSize, false, "",
+                                                                    static_cast<int>(std::max(1.0, captionClip.w - 8.0)))) {
+                    const auto size = texture->m_size;
+                    g_pHyprOpenGL->renderTexture(renderContext(), texture,
+                        CBox{captionClip.x + (captionClip.w - size.x) / 2.0, captionClip.y + (captionClip.h - size.y) / 2.0, size.x, size.y},
+                        {.a = 1.0F});
+                }
+                renderContext().m_data.clipBox = stripClip;
+            }
+        }
       }
     };
     const auto progress = sidebarProgress ? sidebarProgress(monitor) : std::nullopt;
+    // Overlay peek paints the column above the desktop, so workspace flights must
+    // land underneath it. Otherwise the switched-in window covers the strip and
+    // the strip pops back on top with no transition once the flight ends.
+    const bool flightsUnderPane = screen->geometry.overlay;
+    if (flightsUnderPane && !progress)
+        drawFlights(*screen, monitor);
     if (progress) {
         // Only-current-workspace overview does not own the sidebar's windows.
         // Slide that separate pane out beneath the overview's window passes.
@@ -3335,7 +3384,7 @@ void StageController::Impl::drawOne(const PHLMONITOR& monitor) {
     renderContext().m_data.clipBox = previousClip;
     if (progress)
         return;
-    if (!TilesController::get() || !TilesController::get()->available())
+    if (!flightsUnderPane && (!TilesController::get() || !TilesController::get()->available()))
         drawFlights(*screen, monitor);
     if (!TilesController::get() || !TilesController::get()->available()) { drawDragHover(monitor); drawSidebarGhost(monitor); }
 }
