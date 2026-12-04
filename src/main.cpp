@@ -458,6 +458,9 @@ static void registerConfigValues() {
     INT_CONF("stage_backdrop", 0);
     INT_CONF("stage_active_glow", 0);
     INT_CONF("stage_even_spacing", 0);
+    INT_CONF("stage_peek_enabled", 0);
+    INT_CONF("stage_peek_width", 140);
+    INT_CONF("stage_peek_card_height", 0);
     INT_CONF("stage_drop_follow", 0);
     INT_CONF("stage_drag_reorder", 1);
     INT_CONF("stage_click_hover_recenter_guard", 1);

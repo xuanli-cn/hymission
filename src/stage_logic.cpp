@@ -19,6 +19,8 @@ Settings normalize(Settings s) {
     s.paddingBottom = s.paddingBottom < 0 ? s.padding : std::max(0.0, sane(s.paddingBottom, s.padding));
     s.cardGap = std::max(0.0, sane(s.cardGap, 12));
     s.desktopGap = std::max(0.0, sane(s.desktopGap, 12));
+    s.peekWidth = std::max(0.0, sane(s.peekWidth, 0));
+    s.peekHeight = std::max(0.0, sane(s.peekHeight, 0));
     return s;
 }
 
@@ -50,6 +52,17 @@ Geometry layout(double width, double height, std::size_t count, Settings setting
     result.paddingTop = s.paddingTop;
     result.paddingBottom = s.paddingBottom;
     result.cardGap = s.cardGap;
+    // Overlay peek: the column keeps its own width but reserves nothing, so the
+    // desktop stays at its native width and windows never reflow. Cards float on
+    // top of it instead of squeezing it.
+    if (s.peekWidth > 0) {
+        result.cardWidth = std::clamp(s.peekWidth, 8.0, std::max(8.0, width - 8));
+        result.bandWidth = result.cardWidth + s.padding + s.paddingRight;
+        result.reservation = 0;
+        result.desktopWidth = std::max(1.0, width);
+        result.cardHeight = s.peekHeight > 0 ? s.peekHeight : result.cardWidth * height / result.desktopWidth;
+        result.overlay = true;
+    }
     // Cards capped below the fit width leave the column short. With even
     // spacing, distribute the full leftover height into the gaps so the stack
     // spans the sidebar evenly instead of clustering at the top.

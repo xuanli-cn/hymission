@@ -566,6 +566,19 @@ int main() {
     ok &= expect(!empty.enabled() && near(empty.reservation, 0) && near(empty.desktopWidth, 1920), "no visible workspaces releases reservation");
     const auto narrow = layout(150, 400, 3, defaults);
     ok &= expect(narrow.enabled() && narrow.cardWidth < 120 && narrow.desktopWidth >= 64, "tiny output may break minimum card width");
+    // Overlay peek: cards keep their own width while the desktop stays native.
+    auto peek = defaults;
+    peek.peekWidth = 140;
+    const auto overlay = layout(1920, 1050, 3, peek);
+    ok &= expect(overlay.enabled() && near(overlay.reservation, 0), "overlay peek stays enabled without reserving");
+    ok &= expect(near(overlay.desktopWidth, 1920), "overlay peek keeps the native desktop width");
+    ok &= expect(near(overlay.cardWidth, 140) && near(overlay.bandWidth, 164), "overlay peek uses its own card width and band");
+    ok &= expect(near(overlay.cardHeight, 140.0 * 1050.0 / 1920.0), "overlay peek keeps the desktop aspect by default");
+    auto peekHeight = peek;
+    peekHeight.peekHeight = 100;
+    ok &= expect(near(layout(1920, 1050, 3, peekHeight).cardHeight, 100), "explicit peek card height overrides the aspect");
+    ok &= expect(!layout(1920, 1050, 0, peek).enabled(), "overlay peek without cards still releases everything");
+    ok &= expect(!layout(90, 400, 3, peek).enabled(), "overlay peek keeps the unusable-output guard");
     ok &= expect(!layout(90, 400, 3, defaults).enabled(), "unusable output suspends stage");
     ok &= expect(!layout(1920, 10, 3, defaults).enabled(), "unusable height suspends stage");
     auto invalid = defaults;

@@ -137,6 +137,8 @@ struct Settings {
     double paddingRight = -1;
     double paddingBottom = -1;
     bool evenSpacing = false; // stretch vertical gaps so the card stack spans the sidebar
+    double peekWidth = 0; // > 0: overlay peek, draw the strip without reserving work area
+    double peekHeight = 0; // 0: keep the desktop aspect ratio
 };
 
 struct Geometry {
@@ -152,8 +154,11 @@ struct Geometry {
     double cardGap = 0;
     double maxScroll = 0;
     std::size_t count = 0;
+    // Overlay peek draws the card column without reserving work area, so the
+    // desktop keeps its full width and reservation stays 0.
+    bool overlay = false;
 
-    bool enabled() const { return count && reservation > 0; }
+    bool enabled() const { return count && (reservation > 0 || overlay); }
     double cardTop(std::size_t index, double scroll) const;
     double clampScroll(double scroll) const;
     double reveal(std::size_t index, double scroll) const;

@@ -1041,6 +1041,9 @@ StageController::Impl::Screen* StageController::Impl::visualScreenFor(const PHLM
 stage::Settings StageController::Impl::settingsForSide(bool right) const {
     auto result = settings;
     result.evenSpacing = setting("stage_even_spacing", 0) != 0;
+    // Overlay peek: draw the strip above the desktop without reserving it.
+    result.peekWidth = setting("stage_peek_enabled", 0) != 0 ? std::max(0.0, static_cast<double>(setting("stage_peek_width", 140))) : 0;
+    result.peekHeight = result.peekWidth > 0 ? std::max(0.0, static_cast<double>(setting("stage_peek_card_height", 0))) : 0;
     if (right && setting("stage_padding", -1) < 0) {
         static auto gapsIn = CConfigValue<Config::IComplexConfigValue>("general:gaps_in");
         static auto gapsOut = CConfigValue<Config::IComplexConfigValue>("general:gaps_out");
@@ -1983,7 +1986,7 @@ void StageController::Impl::sync() {
             stage::tileLayout(baseArea(monitor).w,base.h,base.w,views.size(),targets.size(),referenceCount,screenSettings) :
             stage::layout(base.w,base.h,targets.size(),screenSettings,screen->frozenWidth,screen->tile?base.w:monitor->m_size.x);
         ensureBackground(*screen, monitor);
-        const bool changedGeometry = changedSide || changedOutput || oldGeometry.reservation != screen->geometry.reservation || oldGeometry.cardHeight != screen->geometry.cardHeight ||
+        const bool changedGeometry = changedSide || changedOutput || oldGeometry.reservation != screen->geometry.reservation || oldGeometry.cardWidth != screen->geometry.cardWidth || oldGeometry.cardHeight != screen->geometry.cardHeight ||
             oldGeometry.padding != screen->geometry.padding || oldGeometry.paddingTop != screen->geometry.paddingTop ||
             oldGeometry.paddingBottom != screen->geometry.paddingBottom || oldGeometry.cardGap != screen->geometry.cardGap;
         screen->scroll = screen->geometry.clampScroll(screen->scroll);
@@ -4479,7 +4482,7 @@ std::string StageController::Impl::stateJson() const {
                                      {"reorder_target", screen.reorderTo ? nlohmann::json(*screen.reorderTo) : nlohmann::json()},
                                      {"swipe_progress", swipe && swipe->monitor == monitor && swipe->tile==screen.tile ? swipe->progress : 0},
                                      {"flights",flights},{"transition_windows", rendered.flights.size()}, {"transition_progress", rendered.flights.empty() ? 1.0 : sampledFlightProgress},
-                                     {"sidebar",{{"x",sidebar(screen).x},{"y",sidebar(screen).y},{"width",sidebar(screen).w},{"height",sidebar(screen).h}}},{"desktop_geometry",{{"x",desktop(screen).x},{"y",desktop(screen).y},{"width",desktop(screen).w},{"height",desktop(screen).h}}},{"desktop_width", desktop(screen).w}, {"desktop_height", desktop(screen).h}, {"reservation", screen.geometry.reservation},
+                                     {"sidebar",{{"x",sidebar(screen).x},{"y",sidebar(screen).y},{"width",sidebar(screen).w},{"height",sidebar(screen).h}}},{"desktop_geometry",{{"x",desktop(screen).x},{"y",desktop(screen).y},{"width",desktop(screen).w},{"height",desktop(screen).h}}},{"desktop_width", desktop(screen).w}, {"desktop_height", desktop(screen).h}, {"reservation", screen.geometry.reservation}, {"overlay", screen.geometry.overlay},
                                      {"scroll", screen.scroll}, {"max_scroll", screen.geometry.maxScroll}, {"covered", screen.covered}, {"suspended", screen.suspended},
                                      {"cards", cards}, {"presentation_cards", &rendered == &screen ? cards : serializeCards(rendered)}});
     }
